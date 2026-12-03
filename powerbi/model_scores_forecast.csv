@@ -1,0 +1,5 @@
+model,wape,mape,bias,mae
+ridge,0.1506,0.1691,0.0044,30902.2474
+seasonal_naive,0.1728,0.1971,-0.0436,35472.7556
+moving_average_4w,0.2006,0.2008,-0.0942,41165.8757
+gradient_boosting,0.2011,0.2053,-0.1016,41273.8049

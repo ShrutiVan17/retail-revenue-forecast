@@ -1,0 +1,17 @@
+{
+ "revenue_last_12m": 9489264.0,
+ "revenue_growth_12m": 0.0236,
+ "forecast_next_12w": 1804638.0,
+ "forecast_low": 1420239.0,
+ "forecast_high": 2324637.0,
+ "forecast_vs_last_year": 0.0848,
+ "forecast_wape": 0.1506,
+ "forecast_model": "ridge",
+ "customers_scored": 4251,
+ "customers_high_risk": 942,
+ "revenue_at_risk_90d": 661780.0,
+ "churn_auc": 0.759,
+ "churn_model": "logistic_regression",
+ "orders_last_12m": 18903,
+ "active_customers_12m": 4257
+}
