@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -33,6 +33,21 @@ jobs:
 
       - name: Run pipeline on the real data
         run: PYTHONPATH=src python -m revforecast.pipeline | tee outputs-summary.txt
+
+      - name: LinkedIn slides
+        run: |
+          PYTHONPATH=src python -m revforecast.slides
+          cp -r outputs/linkedin site/linkedin
+
+      - name: Save results to the results branch
+        run: |
+          mkdir /tmp/results
+          cp -r outputs/dashboard.json outputs/metrics.json outputs/linkedin outputs/powerbi /tmp/results/
+          cd /tmp/results
+          git init -q -b results
+          git add .
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Results for ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" results
 
       - name: Job summary
         run: |

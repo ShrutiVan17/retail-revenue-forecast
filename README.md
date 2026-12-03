@@ -95,6 +95,9 @@ curl -X POST localhost:8000/ask -H "Content-Type: application/json" \
 
 Docker: `make docker`.
 
+`make slides` draws a 11-slide carousel (1080×1350 PNGs and a PDF) from the latest results.
+The build also publishes them at `/linkedin/` on the live site.
+
 ## Power BI
 
 The pipeline also writes star-schema tables to `outputs/powerbi/`. `powerbi/measures.dax` has the

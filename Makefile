@@ -10,6 +10,9 @@ run:            ## real UCI data (downloads ~44 MB on first run)
 demo:           ## synthetic data, no download
 	$(PY) -m revforecast.pipeline --demo
 
+slides:         ## LinkedIn carousel from outputs/dashboard.json
+	$(PY) -m revforecast.slides
+
 test:
 	$(PY) -m pytest -q
 
@@ -23,4 +26,4 @@ docker:
 	docker build -t retail-revenue-forecast .
 	docker run -p 8000:8000 -v $(PWD)/outputs:/app/outputs retail-revenue-forecast
 
-.PHONY: install run demo test api site docker
+.PHONY: install run demo slides test api site docker
