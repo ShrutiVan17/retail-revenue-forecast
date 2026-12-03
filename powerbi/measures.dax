@@ -1,0 +1,78 @@
+// Measures for the Retail Revenue Forecast report.
+// Tables come from outputs/powerbi/*.csv (or the CSV links on the live site).
+
+// ---------- Date table (Modeling > New table) ----------
+Date =
+ADDCOLUMNS (
+    CALENDAR ( DATE ( 2009, 12, 1 ), DATE ( 2012, 3, 31 ) ),
+    "Year", YEAR ( [Date] ),
+    "Month", FORMAT ( [Date], "mmm yyyy" ),
+    "Month Sort", YEAR ( [Date] ) * 100 + MONTH ( [Date] ),
+    "Week Ending", [Date] + 7 - WEEKDAY ( [Date], 2 )
+)
+
+// ---------- Sales (fact_sales_daily) ----------
+Gross Revenue =
+CALCULATE ( SUM ( fact_sales_daily[revenue] ), fact_sales_daily[type] = "Sale" )
+
+Returns =
+-CALCULATE ( SUM ( fact_sales_daily[revenue] ), fact_sales_daily[type] = "Return" )
+
+Net Revenue = [Gross Revenue] - [Returns]
+
+Return Rate = DIVIDE ( [Returns], [Gross Revenue] )
+
+Orders =
+CALCULATE ( SUM ( fact_sales_daily[orders] ), fact_sales_daily[type] = "Sale" )
+
+Average Order Value = DIVIDE ( [Gross Revenue], [Orders] )
+
+Revenue Last 12M =
+VAR LastDay = MAX ( fact_sales_daily[date] )
+RETURN
+    CALCULATE ( [Gross Revenue], DATESINPERIOD ( 'Date'[Date], LastDay, -12, MONTH ) )
+
+Revenue Prior 12M =
+VAR LastDay = EDATE ( MAX ( fact_sales_daily[date] ), -12 )
+RETURN
+    CALCULATE ( [Gross Revenue], DATESINPERIOD ( 'Date'[Date], LastDay, -12, MONTH ) )
+
+Revenue Growth 12M = DIVIDE ( [Revenue Last 12M] - [Revenue Prior 12M], [Revenue Prior 12M] )
+
+Revenue YoY % =
+VAR LY = CALCULATE ( [Gross Revenue], SAMEPERIODLASTYEAR ( 'Date'[Date] ) )
+RETURN DIVIDE ( [Gross Revenue] - LY, LY )
+
+// ---------- Forecast (fact_weekly_forecast) ----------
+Actual Weekly Revenue =
+CALCULATE ( SUM ( fact_weekly_forecast[revenue] ), fact_weekly_forecast[series] = "Actual" )
+
+Forecast Weekly Revenue =
+CALCULATE ( SUM ( fact_weekly_forecast[revenue] ), fact_weekly_forecast[series] = "Forecast" )
+
+Forecast Lower = SUM ( fact_weekly_forecast[lower] )
+Forecast Upper = SUM ( fact_weekly_forecast[upper] )
+
+Forecast Next 12W = CALCULATE ( [Forecast Weekly Revenue], ALL ( fact_weekly_forecast ) )
+
+Forecast Range Text =
+"80% range " & FORMAT ( CALCULATE ( [Forecast Lower], ALL ( fact_weekly_forecast ) ), "£#,0" )
+    & " – " & FORMAT ( CALCULATE ( [Forecast Upper], ALL ( fact_weekly_forecast ) ), "£#,0" )
+
+Best Model WAPE = MIN ( model_scores_forecast[wape] )
+
+Best Forecast Model =
+CALCULATE ( SELECTEDVALUE ( model_scores_forecast[model] ),
+    model_scores_forecast[wape] = MIN ( model_scores_forecast[wape] ) )
+
+// ---------- Customers (dim_customer_risk) ----------
+Customers Scored = COUNTROWS ( dim_customer_risk )
+
+High Risk Customers =
+CALCULATE ( COUNTROWS ( dim_customer_risk ), dim_customer_risk[risk_band] = "High" )
+
+Revenue At Risk 90D = SUM ( dim_customer_risk[revenue_at_risk] )
+
+Avg Churn Probability = AVERAGE ( dim_customer_risk[churn_probability] )
+
+Churn Model AUC = MAX ( model_scores_churn[roc_auc] )

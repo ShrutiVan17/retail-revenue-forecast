@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retail Revenue Forecast Dashboard</title>
+  <meta name="description" content="Weekly revenue forecast, customer churn risk and revenue at risk for a UK online retailer.">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <h1>Retail Revenue Forecast</h1>
+        <p id="subtitle">Loading data&hellip;</p>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <a href="#overview">Overview</a>
+      <a href="#sales">Sales</a>
+      <a href="#customers">Customers</a>
+      <a href="#ask">Ask the data</a>
+    </nav>
+  </header>
+
+  <div id="demo-banner" class="banner" hidden>
+    Showing synthetic demo data. The published site is built from the real UCI Online Retail II dataset.
+  </div>
+
+  <main>
+    <section id="overview">
+      <div class="kpis" id="kpis"></div>
+
+      <div class="grid grid-main">
+        <article class="card span-2">
+          <div class="card-head">
+            <div>
+              <h2>Weekly revenue and 12-week forecast</h2>
+              <p class="hint">Shaded band is the 80% range from backtest errors. Drag the slider to zoom.</p>
+            </div>
+          </div>
+          <div class="chart tall" id="chart-forecast" role="img" aria-label="Weekly revenue with forecast"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>Which model forecasts best?</h2>
+              <p class="hint">Error (WAPE) over 8 rolling 4-week backtests. Lower is better.</p>
+            </div>
+          </div>
+          <div class="chart" id="chart-models" role="img" aria-label="Forecast error by model"></div>
+          <div class="chart short" id="chart-backtest" role="img" aria-label="Backtest predicted versus actual"></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="sales">
+      <h3 class="section-title">Sales</h3>
+      <div class="grid grid-2">
+        <article class="card">
+          <div class="card-head"><div><h2>Monthly revenue by country</h2><p class="hint">Top 5 countries over the last year, the rest grouped as Other.</p></div></div>
+          <div class="chart" id="chart-country" role="img" aria-label="Monthly revenue by country"></div>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><h2>Top 10 products, last 12 months</h2><p class="hint">Gross product revenue.</p></div></div>
+          <div class="chart" id="chart-products" role="img" aria-label="Top products by revenue"></div>
+        </article>
+      </div>
+      <div class="grid grid-3">
+        <article class="card">
+          <div class="card-head"><div><h2>Orders per month</h2></div></div>
+          <div class="chart short" id="chart-orders" role="img" aria-label="Orders per month"></div>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><h2>Average order value</h2></div></div>
+          <div class="chart short" id="chart-aov" role="img" aria-label="Average order value per month"></div>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><h2>Return rate</h2><p class="hint">Returns and cancellations as a share of revenue.</p></div></div>
+          <div class="chart short" id="chart-returns" role="img" aria-label="Return rate per month"></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="customers">
+      <h3 class="section-title">Customers at risk</h3>
+      <div class="grid grid-3">
+        <article class="card">
+          <div class="card-head"><div><h2>Customers by churn risk</h2><p class="hint">Chance of no order in the next 90 days.</p></div></div>
+          <div class="chart short" id="chart-bands" role="img" aria-label="Customers by risk band"></div>
+          <div class="band-legend" id="band-legend"></div>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><h2>Revenue at risk by country</h2><p class="hint">Churn probability &times; typical 90-day spend.</p></div></div>
+          <div class="chart" id="chart-country-risk" role="img" aria-label="Revenue at risk by country"></div>
+        </article>
+        <article class="card">
+          <div class="card-head"><div><h2>How good is the churn model?</h2><p class="hint">Tested on a later period than it was trained on.</p></div></div>
+          <table class="table" id="churn-metrics"></table>
+        </article>
+      </div>
+      <article class="card">
+        <div class="card-head"><div><h2>Customers to contact first</h2><p class="hint">Sorted by revenue at risk.</p></div></div>
+        <div class="table-wrap"><table class="table" id="top-customers"></table></div>
+      </article>
+    </section>
+
+    <section id="ask">
+      <h3 class="section-title">Ask the data</h3>
+      <article class="card">
+        <form id="ask-form" class="ask">
+          <input id="ask-input" type="text" placeholder="e.g. Why did revenue drop in January 2011?" autocomplete="off" aria-label="Question">
+          <button type="submit">Ask</button>
+        </form>
+        <div class="chips" id="ask-chips"></div>
+        <div id="ask-answer" class="answer" aria-live="polite"></div>
+        <p class="hint">The site searches the monthly, forecast and churn notes written by the pipeline. The API version can also pass the matching notes to an LLM for a written answer.</p>
+      </article>
+    </section>
+  </main>
+
+  <footer>
+    <p id="footer-meta"></p>
+    <p>Power BI / Tableau tables:
+      <a href="data/powerbi/fact_weekly_forecast.csv">weekly forecast</a> &middot;
+      <a href="data/powerbi/fact_sales_daily.csv">daily sales</a> &middot;
+      <a href="data/powerbi/dim_customer_risk.csv">customer risk</a> &middot;
+      <a href="data/powerbi/dim_product.csv">products</a>
+    </p>
+    <p>Built by Shruti Vanparia &middot; <a href="https://github.com/ShrutiVan17/retail-revenue-forecast">Source on GitHub</a></p>
+  </footer>
+</body>
+</html>
