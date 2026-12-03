@@ -71,7 +71,8 @@ def dashboard_json(tx: pd.DataFrame, fc, churn, notes: list[dict], retrieval: di
     top_countries = last12.groupby("country")["revenue"].sum().nlargest(5).index.tolist()
     country_month = (sales.assign(c=sales["country"].where(sales["country"].isin(top_countries), "Other"))
                      .groupby(["month", "c"])["revenue"].sum().unstack(fill_value=0))
-    country_month = country_month.loc[full_months]
+    order = top_countries + (["Other"] if "Other" in country_month.columns else [])
+    country_month = country_month.loc[full_months, order]
 
     orders = sales.groupby("month")["invoice"].nunique().loc[full_months]
     aov = (months.loc[full_months] / orders)

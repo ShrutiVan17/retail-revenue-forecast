@@ -24,3 +24,19 @@ def test_demo_data_looks_like_the_real_thing(tx):
     assert {"invoice", "stock_code", "revenue", "is_return", "customer_id"} <= set(tx.columns)
     assert tx["invoice_date"].min() < pd.Timestamp("2010-01-01")
     assert tx["is_return"].any() and (~tx["is_return"]).any()
+
+
+def test_full_cancellations_are_removed_but_partial_returns_kept():
+    raw = pd.DataFrame({
+        "Invoice": ["100", "C101", "102", "C103"],
+        "StockCode": ["23843", "23843", "22423", "22423"],
+        "Description": ["Paper Craft", "Paper Craft", "Cake Stand", "Cake Stand"],
+        "Quantity": [80995, -80995, 4, -1],
+        "InvoiceDate": ["2011-12-09 09:15", "2011-12-09 09:27", "2011-12-01 10:00", "2011-12-05 10:00"],
+        "Price": [2.08, 2.08, 12.75, 12.75],
+        "Customer ID": [16446, 16446, 17850, 17850],
+        "Country": ["United Kingdom"] * 4,
+    })
+    df = data.clean(raw)
+    assert list(df["invoice"]) == ["102", "C103"]
+    assert df.loc[~df["is_return"], "revenue"].sum() == 51.0

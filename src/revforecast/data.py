@@ -74,7 +74,37 @@ def clean(raw: pd.DataFrame) -> pd.DataFrame:
 
     df["is_return"] = df["invoice"].str.startswith("C") | (df["quantity"] < 0)
     df["revenue"] = df["quantity"] * df["price"]
-    return df.sort_values("invoice_date").reset_index(drop=True)
+    df = df.sort_values("invoice_date").reset_index(drop=True)
+    return drop_cancelled_orders(df)
+
+
+def drop_cancelled_orders(df: pd.DataFrame, days: int = 30) -> pd.DataFrame:
+    """Remove sale lines that were reversed in full, together with their reversal.
+
+    A cancellation matches the most recent earlier sale line from the same
+    customer for the same product and the exact same quantity, within `days`.
+    Without this, mistyped orders such as an 80,995-unit order cancelled the
+    same day would count as revenue. Partial returns stay as returns.
+    """
+    keyed = df[df["customer_id"].notna()].copy()
+    keyed["cust"] = keyed["customer_id"].astype("int64")
+    keyed["qty_abs"] = keyed["quantity"].abs().astype("int64")
+    keyed["row"] = keyed.index
+    sales = keyed[~keyed["is_return"]].sort_values("invoice_date")
+    rets = keyed[keyed["is_return"]].sort_values("invoice_date")
+    if sales.empty or rets.empty:
+        return df
+
+    matched = pd.merge_asof(
+        rets[["invoice_date", "cust", "stock_code", "qty_abs", "row"]],
+        sales[["invoice_date", "cust", "stock_code", "qty_abs", "row"]],
+        on="invoice_date", by=["cust", "stock_code", "qty_abs"],
+        direction="backward", tolerance=pd.Timedelta(days=days), suffixes=("_ret", "_sale"),
+    ).dropna(subset=["row_sale"])
+    # one cancellation per sale line
+    matched = matched.drop_duplicates(subset="row_sale", keep="last")
+    drop = set(matched["row_ret"].astype(int)) | set(matched["row_sale"].astype(int))
+    return df.drop(index=list(drop)).reset_index(drop=True)
 
 
 def load_transactions(refresh: bool = False) -> pd.DataFrame:

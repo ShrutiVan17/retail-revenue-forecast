@@ -118,7 +118,7 @@ function forecastChart(d) {
       { name: "Forecast", type: "line", data: fc, symbol: "circle", symbolSize: 6, showSymbol: false,
         lineStyle: { width: 2, type: "dashed", color: C.orange }, itemStyle: { color: C.orange },
         markLine: { silent: true, symbol: "none", lineStyle: { color: C.axis, type: "solid" },
-          label: { formatter: "Today", color: C.ink2, position: "insideEndTop" },
+          label: { formatter: "Forecast starts", color: C.ink2, position: "insideEndTop" },
           data: [{ xAxis: w.weeks[w.weeks.length - 1] }] } },
     ],
   }));
