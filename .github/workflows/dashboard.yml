@@ -40,6 +40,9 @@ jobs:
           cat outputs-summary.txt >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Stamp asset versions so browsers pick up new code
+        run: sed -i "s/app.js\"/app.js?v=${GITHUB_SHA::7}\"/; s/style.css\"/style.css?v=${GITHUB_SHA::7}\"/" site/index.html
+
       - uses: actions/upload-artifact@v4
         with:
           name: powerbi-tables
