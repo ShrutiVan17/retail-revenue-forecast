@@ -39,10 +39,19 @@ jobs:
           PYTHONPATH=src python -m revforecast.slides
           cp -r outputs/linkedin site/linkedin
 
+      - name: Dashboard screenshots
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m http.server 8080 --directory site > /dev/null 2>&1 &
+          sleep 2
+          python scripts/screenshots.py http://localhost:8080 outputs/screens
+          cp -r outputs/screens site/screens
+
       - name: Save results to the results branch
         run: |
           mkdir /tmp/results
-          cp -r outputs/dashboard.json outputs/metrics.json outputs/linkedin outputs/powerbi /tmp/results/
+          cp -r outputs/dashboard.json outputs/metrics.json outputs/linkedin outputs/screens outputs/powerbi /tmp/results/
           cd /tmp/results
           git init -q -b results
           git add .
