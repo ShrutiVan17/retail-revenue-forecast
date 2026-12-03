@@ -1,0 +1,9 @@
+[project]
+name = "revforecast"
+version = "0.1.0"
+description = "Weekly revenue forecasting, churn risk and Q&A for the UCI Online Retail II dataset"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
