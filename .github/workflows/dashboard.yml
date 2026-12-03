@@ -40,13 +40,16 @@ jobs:
           cp -r outputs/linkedin site/linkedin
 
       - name: Dashboard screenshots
+        continue-on-error: true
         run: |
           pip install playwright
           python -m playwright install --with-deps chromium
           python -m http.server 8080 --directory site > /dev/null 2>&1 &
           sleep 2
+          mkdir -p outputs/screens
           python scripts/screenshots.py http://localhost:8080 outputs/screens
           cp -r outputs/screens site/screens
+          mkdir -p outputs/screens
 
       - name: Save results to the results branch
         run: |

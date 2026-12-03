@@ -24,8 +24,16 @@ def main(url: str, out: str) -> None:
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1300, "height": 900}, device_scale_factor=2)
-        page.goto(url, wait_until="networkidle")
-        page.wait_for_function("document.querySelectorAll('svg').length > 8")
+        page.on("console", lambda m: print("console:", m.type, m.text))
+        page.on("pageerror", lambda e: print("pageerror:", e))
+        page.on("requestfailed", lambda r: print("requestfailed:", r.url, r.failure))
+        page.goto(url, wait_until="load")
+        try:
+            page.wait_for_function("window.echarts && document.querySelector('#chart-fan svg')", timeout=45000)
+        except Exception as exc:
+            print("charts did not appear:", exc)
+            print(page.evaluate("({echarts: typeof window.echarts, svgs: document.querySelectorAll('svg').length, h1: document.querySelector('h1').textContent})"))
+            raise
         page.wait_for_timeout(2500)  # let chart animations finish
         page.add_style_tag(content="section, header.masthead { padding-left: 28px !important; padding-right: 28px !important; }")
         for name, selector in SECTIONS:
