@@ -3,8 +3,8 @@
 Four models compete: two baselines (seasonal naive, 4-week moving average)
 and two learned models (ridge regression, gradient boosting) that use lag,
 rolling and calendar features. The model with the lowest backtest WAPE is
-refit on all history and used for the forward forecast. The 80% interval
-comes from that model's own backtest errors at each horizon step.
+refit on all history and used for the forward forecast. The 50% and 80%
+intervals come from that model's own backtest errors at each horizon step.
 """
 
 from __future__ import annotations
@@ -167,7 +167,7 @@ def run(tx: pd.DataFrame, horizon: int = config.FORECAST_HORIZON_WEEKS) -> Forec
     # interval from the best model's percentage errors at each step
     best_bt = bt[bt["model"] == best]
     pct_err = (best_bt["actual"] - best_bt["predicted"]) / best_bt["predicted"].clip(lower=1)
-    lo_q, hi_q = np.quantile(pct_err, [0.1, 0.9])
+    lo_q, q25, q75, hi_q = np.quantile(pct_err, [0.1, 0.25, 0.75, 0.9])
 
     model = next(m for m in candidate_models() if m.name == best).fit(y)
     point = recursive_forecast(model, y, horizon)
@@ -176,5 +176,7 @@ def run(tx: pd.DataFrame, horizon: int = config.FORECAST_HORIZON_WEEKS) -> Forec
         "forecast": point.to_numpy(),
         "lower": (point * (1 + lo_q)).clip(lower=0).to_numpy(),
         "upper": (point * (1 + hi_q)).to_numpy(),
+        "lower_50": (point * (1 + q25)).clip(lower=0).to_numpy(),
+        "upper_50": (point * (1 + q75)).to_numpy(),
     })
     return ForecastResult(weekly=y, forecast=fc, backtest=bt, metrics=metrics, best_model=best)

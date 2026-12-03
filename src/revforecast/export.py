@@ -129,6 +129,8 @@ def dashboard_json(tx: pd.DataFrame, fc, churn, notes: list[dict], retrieval: di
             "forecast": [_r(v, 0) for v in f["forecast"]],
             "lower": [_r(v, 0) for v in f["lower"]],
             "upper": [_r(v, 0) for v in f["upper"]],
+            "lower_50": [_r(v, 0) for v in f["lower_50"]],
+            "upper_50": [_r(v, 0) for v in f["upper_50"]],
         },
         "backtest": {
             "models": [{"model": r.model, "wape": _r(r.wape, 4), "mape": _r(r.mape, 4),
@@ -160,7 +162,78 @@ def dashboard_json(tx: pd.DataFrame, fc, churn, notes: list[dict], retrieval: di
         },
         "notes": notes,
         "retrieval_eval": retrieval,
+        **story_views(tx, churn),
     }
+
+
+def story_views(tx: pd.DataFrame, churn) -> dict:
+    """Extra views for the dashboard: calendar, buying hours, bridge, Pareto, cohorts, risk map."""
+    sales = tx[~tx["is_return"]].copy()
+    end = tx["invoice_date"].max()
+
+    daily = sales.groupby(sales["invoice_date"].dt.normalize())["revenue"].sum()
+    calendar = [[f"{d:%Y-%m-%d}", _r(v, 0)] for d, v in daily.items()]
+
+    # orders by weekday and hour (the shop is closed on Saturdays)
+    inv = sales.drop_duplicates("invoice")
+    wh = inv.groupby([inv["invoice_date"].dt.dayofweek, inv["invoice_date"].dt.hour]).size()
+    hours = list(range(int(wh.index.get_level_values(1).min()), int(wh.index.get_level_values(1).max()) + 1))
+    heat = [[h, d, int(wh.get((d, h), 0))] for d in range(7) for h in hours]
+
+    # bridge: prior 12 months to last 12 months, by country
+    cut = end - pd.DateOffset(months=12)
+    last = sales[sales["invoice_date"] > cut].groupby("country")["revenue"].sum()
+    prior = sales[(sales["invoice_date"] <= cut)
+                  & (sales["invoice_date"] > end - pd.DateOffset(months=24))].groupby("country")["revenue"].sum()
+    delta = last.sub(prior, fill_value=0).sort_values(key=abs, ascending=False)
+    top = delta.head(6)
+    steps = [{"label": c, "value": _r(v, 0)} for c, v in top.items()]
+    rest = delta.iloc[6:].sum()
+    if abs(rest) > 0:
+        steps.append({"label": "Other countries", "value": _r(rest, 0)})
+    bridge = {"start": _r(prior.sum(), 0), "end": _r(last.sum(), 0), "steps": steps}
+
+    # Pareto / ABC on products, last 12 months
+    prod = sales[sales["invoice_date"] > cut].groupby("stock_code")["revenue"].sum()
+    prod = prod[prod > 0].sort_values(ascending=False)
+    cum = prod.cumsum() / prod.sum()
+    share_items = pd.Series(range(1, len(prod) + 1), index=prod.index) / len(prod)
+    idx = sorted(set(list(range(0, len(prod), max(1, len(prod) // 200))) + [len(prod) - 1]))
+    abc = pd.cut(cum, [0, 0.8, 0.95, 1.0001], labels=["A", "B", "C"]).value_counts().reindex(["A", "B", "C"])
+    pareto = {
+        "x": [_r(share_items.iloc[i], 4) for i in idx],
+        "y": [_r(cum.iloc[i], 4) for i in idx],
+        "n_products": int(len(prod)),
+        "abc_counts": {k: int(v) for k, v in abc.items()},
+        "top20_share": _r(cum.iloc[max(0, int(len(prod) * 0.2) - 1)], 4),
+    }
+
+    # monthly cohorts: share of each first-purchase month still buying k months later
+    known = sales[sales["customer_id"].notna()].copy()
+    known["m"] = known["invoice_date"].dt.to_period("M")
+    first = known.groupby("customer_id")["m"].min().rename("cohort")
+    known = known.join(first, on="customer_id")
+    known["k"] = (known["m"] - known["cohort"]).apply(lambda x: x.n)
+    full_last = end.to_period("M") - 1
+    known = known[known["m"] <= full_last]
+    counts = known.groupby(["cohort", "k"])["customer_id"].nunique().unstack(fill_value=0)
+    counts = counts[counts.index >= known["m"].min() + 1]  # first month mixes in older customers
+    counts = counts.iloc[:13, :13]
+    cohorts = {
+        "cohorts": [str(c) for c in counts.index],
+        "sizes": [int(v) for v in counts[0]],
+        "cells": [[int(j), int(i), _r(counts.iat[i, j] / counts.iat[i, 0], 4)]
+                  for i in range(len(counts)) for j in range(counts.shape[1])
+                  if counts.index[i] + j <= full_last],
+    }
+
+    s = churn.scored
+    sample = s if len(s) <= 1500 else s.sample(1500, random_state=0)
+    risk_map = [[int(r.recency_days), _r(r.expected_90d_spend, 0), _r(r.churn_probability, 3),
+                 int(r.n_orders), int(r.customer_id), r.country] for r in sample.itertuples()]
+
+    return {"calendar": calendar, "hours": hours, "weekday_hour": heat, "bridge": bridge,
+            "pareto": pareto, "cohorts": cohorts, "risk_map": risk_map}
 
 
 def write_json(obj: dict, path: Path) -> None:
