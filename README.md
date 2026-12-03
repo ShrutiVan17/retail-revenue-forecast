@@ -22,15 +22,24 @@ to December 2011.
 
 ## Results
 
-Filled in from the pipeline run on the full dataset (see the job summary of the latest
-`build and publish dashboard` run under Actions).
+From the full dataset (1,012,534 lines after cleaning). Numbers come from the latest
+`build and publish dashboard` run, which prints them in its job summary.
 
-| | |
-| --- | --- |
-| Forecast model chosen | _from run_ |
-| Backtest WAPE (8 × 4-week windows) | _from run_ |
-| Churn ROC-AUC (out-of-time) | _from run_ |
-| Revenue at risk, next 90 days | _from run_ |
+| Forecast backtest, 8 rolling 4-week windows | WAPE | MAPE |
+| --- | --- | --- |
+| **Ridge regression (chosen)** | **15.1%** | 16.9% |
+| Same week last year | 17.3% | 19.7% |
+| 4-week moving average | 20.1% | 20.1% |
+| Gradient boosting | 20.1% | 20.5% |
+
+- Next 12 weeks: **£1.80M**, 80% range £1.42M to £2.32M, up 8.5% on the same weeks a year earlier.
+- Churn (out-of-time test on 4,298 customers): ROC-AUC **0.76**, PR-AUC 0.73. Of the customers the
+  model ranked in its top 20%, 77% did stop ordering, against a 49% base rate.
+- **942** customers are high risk, with **£662K** of expected revenue at risk over the next 90 days.
+- 830 of 3,766 products (22%) make 80% of revenue.
+
+Gradient boosting lost to a simple ridge model here. With about 100 weekly points there is not
+enough history for trees to learn the seasonal shape, and the honest backtest shows it.
 
 ## How it works
 
@@ -41,14 +50,16 @@ UCI zip ──> clean ──> weekly revenue ──> backtest 4 models ──> b
 all outputs ──> dashboard.json (website) + CSV tables (Power BI / Tableau)
 ```
 
-**Cleaning.** Drops postage, bank charges, manual adjustments and zero-price rows; keeps
-cancellations as returns so the return rate can be tracked; removes exact duplicate lines.
+**Cleaning.** Drops postage, bank charges, manual adjustments and zero-price rows, and exact
+duplicate lines. Orders that were cancelled in full (same customer, product and quantity reversed
+within 30 days) are removed together with their cancellation, so mistakes like an 80,995-unit
+order reversed the same day don't count as revenue. Partial returns stay in as returns.
 
 **Forecasting** (`src/revforecast/forecast.py`). Weekly gross product revenue. Two baselines
 (same week last year, 4-week moving average) compete with ridge regression and gradient boosting
 built on lag 1–4, lag 52, 4 and 12-week rolling means, week-of-year and weeks-to-Christmas
-features. Multi-week forecasts are made recursively. The 80% range comes from the chosen model's
-own backtest errors, so it widens if the model has been unreliable.
+features. Multi-week forecasts are made recursively. The 50% and 80% ranges come from the chosen
+model's own backtest errors, so they widen if the model has been unreliable.
 
 **Churn** (`src/revforecast/churn.py`). A customer counts as churned if they place no order in the
 next 90 days. Features: recency, tenure, order count, spend, average order value, order frequency,
@@ -95,7 +106,8 @@ straight from the web.
 
 ```
 src/revforecast/   data.py · forecast.py · churn.py · assistant.py · export.py · pipeline.py · api.py
-site/              static dashboard (ECharts), deployed to GitHub Pages by Actions
+site/              dashboard page (ECharts): forecast fan, revenue bridge, Pareto, calendar
+                   heatmap, cohort retention, churn risk map; deployed to GitHub Pages by Actions
 powerbi/           DAX measures and report guide
 tests/             pytest, runs on every push
 ```

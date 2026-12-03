@@ -186,9 +186,9 @@ def story_views(tx: pd.DataFrame, churn) -> dict:
     prior = sales[(sales["invoice_date"] <= cut)
                   & (sales["invoice_date"] > end - pd.DateOffset(months=24))].groupby("country")["revenue"].sum()
     delta = last.sub(prior, fill_value=0).sort_values(key=abs, ascending=False)
-    top = delta.head(6)
+    top = delta.head(5)
     steps = [{"label": c, "value": _r(v, 0)} for c, v in top.items()]
-    rest = delta.iloc[6:].sum()
+    rest = delta.iloc[5:].sum()
     if abs(rest) > 0:
         steps.append({"label": "Other countries", "value": _r(rest, 0)})
     bridge = {"start": _r(prior.sum(), 0), "end": _r(last.sum(), 0), "steps": steps}

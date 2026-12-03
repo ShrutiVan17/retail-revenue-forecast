@@ -19,7 +19,9 @@ const signedShort = v => (v >= 0 ? "+" : "") + short(v);
 const pct = (v, d = 1) => v == null ? "–" : (v * 100).toFixed(d) + "%";
 const signedPct = (v, d = 1) => (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(d) + "%";
 const nice = s => s.replace(/_/g, " ").replace(/^\w/, c => c.toUpperCase());
-const date = (d, o = { day: "numeric", month: "short", year: "2-digit" }) => new Date(d).toLocaleDateString("en-GB", o);
+// parse "YYYY-MM-DD" as a local date; new Date("2011-12-04") would be UTC and shift a day west of London
+const local = s => { const [y, m, d] = String(s).slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d || 1); };
+const date = (d, o = { day: "numeric", month: "short", year: "2-digit" }) => local(d).toLocaleDateString("en-GB", o);
 const monthName = m => { const [y, mo] = m.split("-"); return new Date(+y, +mo - 1, 1).toLocaleString("en-GB", { month: "long", year: "numeric" }); };
 const $ = id => document.getElementById(id);
 
@@ -80,7 +82,7 @@ function fan(d) {
     lineStyle: { width: 0 }, areaStyle: color ? { color, opacity: 1 } : undefined, tooltip: { show: false } });
 
   const peakI = w.actual.indexOf(Math.max(...w.actual));
-  const start = Math.max(0, 100 - (70 / x.length) * 100);
+  const start = Math.max(0, 100 - (64 / x.length) * 100);
 
   mount("chart-fan", {
     grid: { left: 6, right: 20, top: 30, bottom: 56, containLabel: true },
@@ -100,7 +102,7 @@ function fan(d) {
     dataZoom: [{ type: "slider", start, end: 100, height: 20, bottom: 10, borderColor: RULE, backgroundColor: "transparent",
       fillerColor: "rgba(23,87,172,0.08)", dataBackground: { lineStyle: { color: INK2 }, areaStyle: { color: "#e6e0d5" } },
       handleStyle: { color: INK }, moveHandleSize: 0, labelFormatter: (_, v) => date(v), textStyle: { color: INK2 } },
-      { type: "inside", start, end: 100 }],
+      { type: "inside", start, end: 100, zoomOnMouseWheel: false, moveOnMouseMove: true, moveOnMouseWheel: false }],
     series: [
       band("base", base, null),
       band("lo", lo, BLUE[0]),
@@ -120,7 +122,7 @@ function fan(d) {
 
   const ms = d.backtest.models, best = ms[0], naive = ms.find(m => m.model === "seasonal_naive");
   const lowJ = w.forecast.indexOf(Math.min(...w.forecast));
-  const lowMonth = new Date(w.fc_weeks[lowJ]).getMonth();
+  const lowMonth = local(w.fc_weeks[lowJ]).getMonth();
   $("h-outlook").textContent = (lowMonth === 11 || lowMonth === 0) && lowJ < h - 1
     ? `The quiet weeks after Christmas pull the quarter down before sales pick up again`
     : `Weekly revenue is expected to average ${short(w.forecast.reduce((s, v) => s + v, 0) / h)} over the next quarter`;
@@ -168,7 +170,7 @@ function bridge(d) {
       if (i === 0 || i === labels.length - 1) return `<b>${labels[i]}</b><br>${gbp(totals[i])}`;
       return `<b>${labels[i]}</b><br>${signedShort(b.steps[i - 1].value)}`;
     } }),
-    xAxis: axisX({ type: "category", data: labels, axisLabel: { color: INK, interval: 0, width: 72, overflow: "break", fontSize: 11.5 } }),
+    xAxis: axisX({ type: "category", data: labels, axisLabel: { color: INK, interval: 0, width: 64, overflow: "break", fontSize: 11, lineHeight: 13 } }),
     yAxis: axisY({ min: axisMin, axisLabel: { color: INK2, formatter: short } }),
     series: [
       { type: "bar", stack: "w", data: base, itemStyle: { color: "transparent" }, silent: true, barWidth: "56%" },
